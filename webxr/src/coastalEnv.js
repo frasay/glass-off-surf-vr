@@ -179,10 +179,10 @@ export class CoastalEnvironment {
       this._sfMatteTex.anisotropy = 4;
     }
 
-    // --- LAYER 1 (Infinity-locked, r = 425m): Multi-island coconut-palm archipelago & volcanic peaks ---
-    const thetaLength = Math.PI * 1.12;
+    // --- LAYER 1 (Infinity-locked, r = 435m): Open left ocean, distant center island & palm islands down right ---
+    const thetaLength = Math.PI * 1.06;
     const thetaStart = -thetaLength * 0.5;
-    const farGeo = new THREE.CylinderGeometry(425, 425, 136, 72, 1, true, thetaStart, thetaLength);
+    const farGeo = new THREE.CylinderGeometry(435, 435, 112, 72, 1, true, thetaStart, thetaLength);
     const farMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       transparent: true,
@@ -210,20 +210,20 @@ export class CoastalEnvironment {
           vec2 uv = vec2(1.0 - v_uv.x, v_uv.y);
           vec3 tex = texture2D(u_map, uv).rgb;
 
-          // Gentle golden-hour atmospheric warmth — clear enough to read palm trees & sandy coves!
-          float low_mist = (1.0 - smoothstep(0.26, 0.56, uv.y)) * 0.12;
-          vec3 col = mix(tex, u_haze_color, clamp(0.11 + low_mist, 0.0, 0.34));
+          // Aerial-perspective sunset haze pushing the archipelago further across the bay
+          float low_mist = (1.0 - smoothstep(0.36, 0.62, uv.y)) * 0.14;
+          vec3 col = mix(tex, u_haze_color, clamp(0.17 + low_mist, 0.0, 0.42));
 
           // Soft diffused apricot glow on the right sunset shoulder
-          vec2 sun_pos = vec2(0.82, 0.38);
+          vec2 sun_pos = vec2(0.84, 0.46);
           vec2 d_sun = (uv - sun_pos) * vec2(1.65, 1.0);
           float soft_glow = exp(-length(d_sun) * 2.5) * 0.12;
           col = mix(col, vec3(1.0, 0.84, 0.64), soft_glow);
 
-          float edge_x = smoothstep(0.0, 0.12, v_uv.x) * (1.0 - smoothstep(0.88, 1.0, v_uv.x));
-          // Crop cleanly right at the island shoreline (v_uv.y ~ 0.27) so beaches meet the 3D ocean seamlessly
-          float edge_bot = smoothstep(0.24, 0.295, v_uv.y);
-          float edge_top = 1.0 - smoothstep(0.72, 0.97, v_uv.y);
+          float edge_x = smoothstep(0.0, 0.06, v_uv.x) * (1.0 - smoothstep(0.88, 1.0, v_uv.x));
+          // Crop cleanly right at the island shoreline (v_uv.y ~ 0.37) so beaches meet the 3D ocean seamlessly
+          float edge_bot = smoothstep(0.355, 0.39, v_uv.y);
+          float edge_top = 1.0 - smoothstep(0.74, 0.97, v_uv.y);
           float alpha = edge_x * edge_bot * edge_top;
 
           if (alpha < 0.005) discard;
@@ -232,7 +232,7 @@ export class CoastalEnvironment {
       `,
     });
     const farMesh = new THREE.Mesh(farGeo, farMat);
-    farMesh.position.set(0, 30, 0);
+    farMesh.position.set(0, 14, 0);
     farMesh.frustumCulled = false;
     farMesh.renderOrder = -3;
     this._horizonGroup.add(farMesh);
