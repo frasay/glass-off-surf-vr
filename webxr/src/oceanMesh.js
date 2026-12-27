@@ -43,7 +43,11 @@ OceanEval evaluate_ocean_3d(float world_x, float world_z, float t) {
     float age = mod(t - float(i) * u_wave_spacing, u_set_period);
     float z_crest = u_z_spawn + age * u_wave_speed;
 
-    float wrap_offset = clamp((bx - (u_reef_origin.x - 10.0)) * 0.044, -4.5, 4.5);
+    float dz_hs = z_crest - u_reef_origin.y;
+    float dz_norm = clamp(dz_hs / 185.0, 0.0, 1.3);
+    float bx_peel = (u_reef_origin.x - 5.0) - dz_hs / u_reef_slope - 26.0 * dz_norm * dz_norm;
+
+    float wrap_offset = clamp((bx - (bx_peel - 5.0)) * (0.044 + 0.032 * dz_norm), -6.5, 6.5);
     float local_z_crest = z_crest - wrap_offset;
     float u = world_z - local_z_crest;
 
@@ -58,8 +62,7 @@ OceanEval evaluate_ocean_3d(float world_x, float world_z, float t) {
       continue;
     }
 
-    float bx_peel = (u_reef_origin.x - 5.0) - (z_crest - u_reef_origin.y) / u_reef_slope;
-    float shoal = smoothstep(-34.0, 12.0, z_crest - u_reef_origin.y);
+    float shoal = smoothstep(-34.0, 12.0, dz_hs);
 
     float p = bx - bx_peel;
     float crest_spill = smoothstep(-2.8, 7.5, p) * shoal;
@@ -187,11 +190,13 @@ void main() {
   // Crisp liquid-glass Schlick Fresnel
   float fresnel = 0.024 + 0.976 * pow(1.0 - ndotv, 4.4);
 
-  // --- Submerged Tropical Coral Reef & Golden Sand Channel (Visible Through Clear Water!) ---
+  // --- Submerged Curving Horseshoe Coral Reef & Golden Sand Channel (Visible Through Clear Water!) ---
   float bx = v_world_pos.x * u_break_dir;
-  float bx_shelf = (u_reef_origin.x - 5.0) - (v_world_pos.z - u_reef_origin.y) / u_reef_slope;
+  float dz_bed = v_world_pos.z - u_reef_origin.y;
+  float dz_bed_norm = clamp(dz_bed / 185.0, 0.0, 1.3);
+  float bx_shelf = (u_reef_origin.x - 5.0) - dz_bed / u_reef_slope - 26.0 * dz_bed_norm * dz_bed_norm;
   float across = bx - bx_shelf;
-  float shelf_mask = smoothstep(-28.0, 12.0, across) * smoothstep(-32.0, 18.0, v_world_pos.z - u_reef_origin.y);
+  float shelf_mask = smoothstep(-28.0, 12.0, across) * smoothstep(-32.0, 18.0, dz_bed);
   float seabed_depth = mix(11.5, 1.25, shelf_mask) + max(v_wave_height, 0.0) * 0.65;
 
   // Refract seabed lookup slightly through surface ripples

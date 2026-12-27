@@ -99,12 +99,22 @@ export class WaveField {
   }
 
   /**
-   * Submerged coral reef shelf depth (meters) — mirrored in oceanMesh.js for translucent turquoise water.
+   * Concave curving horseshoe coral reef contour (bx_peel as a function of z).
+   * Bends progressively inward across the sunset bay — mirrored bit-for-bit in oceanMesh.js.
+   */
+  _horseshoePeelBx(z) {
+    const dz = z - this.reefOriginZ;
+    const dzNorm = clamp(dz / 185.0, 0.0, 1.3);
+    return (this.reefOriginX - 5.0) - dz / this.reefSlope - 26.0 * dzNorm * dzNorm;
+  }
+
+  /**
+   * Submerged curving horseshoe coral reef depth (meters) — mirrored in oceanMesh.js.
    */
   sampleReefDepth(worldX, worldZ) {
     const bx = worldX * this.breakDirection;
-    const bxShelf = (this.reefOriginX - 5.0) - (worldZ - this.reefOriginZ) / this.reefSlope;
-    const across = bx - bxShelf; // > 0 = shallower inner reef shelf, < 0 = deeper channel
+    const bxShelf = this._horseshoePeelBx(worldZ);
+    const across = bx - bxShelf; // > 0 = shallower inner horseshoe reef, < 0 = deeper channel
     const shelfMask = smoothstep(-28.0, 12.0, across) * smoothstep(-32.0, 18.0, worldZ - this.reefOriginZ);
     return lerp(11.5, 1.25, shelfMask);
   }
@@ -131,8 +141,10 @@ export class WaveField {
       const age = posMod(t - i * this.waveSpacing, this.setPeriod);
       const zCrest = this.zSpawn + age * this.waveSpeed;
 
-      // Subtle reef-wrap bend so the wall angles invitingly down the line
-      const wrapOffset = clamp((bx - (this.reefOriginX - 10.0)) * 0.044, -4.5, 4.5);
+      const bxPeel = this._horseshoePeelBx(zCrest);
+      const dzNorm = clamp((zCrest - this.reefOriginZ) / 185.0, 0.0, 1.3);
+      // Concave horseshoe reef refraction: wave bends progressively around the sunset bay!
+      const wrapOffset = clamp((bx - (bxPeel - 5.0)) * (0.044 + 0.032 * dzNorm), -6.5, 6.5);
       const localZCrest = zCrest - wrapOffset;
       const u = worldZ - localZCrest;
 
@@ -143,12 +155,11 @@ export class WaveField {
       const lifeEnv = entryEnv * exitEnv;
       if (lifeEnv <= 0.001) continue;
 
-      const bxPeel = (this.reefOriginX - 5.0) - (zCrest - this.reefOriginZ) / this.reefSlope;
       const shoal = smoothstep(-34.0, 12.0, zCrest - this.reefOriginZ);
 
       const p = bx - bxPeel;
       const crestSpill = smoothstep(-2.8, 7.5, p) * shoal;
-      // Crisp, racy carving pocket right ahead of the peeling lip
+      // Crisp, racy carving pocket wrapping along the curving horseshoe lip
       const pocket = Math.exp(-Math.pow((p + 4.5) / (14.5 * sizeStretch), 2.0)) * shoal;
       const shoulderEnv = smoothstep(-125.0, -18.0, p);
 
@@ -157,7 +168,7 @@ export class WaveField {
       lineAmp = lerp(lineAmp, 0.80, crestSpill * 0.64);
       const waveAmp = effHeight * lerp(0.50, 1.0, shoal) * lineAmp * lifeEnv;
 
-      // Snappier front face for responsive rail-to-rail carving & top turns
+      // Snappier front face for responsive rail-to-rail carving & curving sunset arcs
       let wFront = (lerp(9.2, 6.2, shoal) * sizeStretch) / steep;
       wFront = lerp(wFront, (5.6 * sizeStretch) / steep, pocket * 0.54);
       const wBack = 14.2 * sizeStretch;
@@ -202,7 +213,8 @@ export class WaveField {
     const normal = new THREE.Vector3(-dhDx, 1.0, -dhDz).normalize();
 
     const shorePush = center.foam * 2.9 + center.faceEnergy * 2.15 + Math.max(center.height, 0.0) * 0.45;
-    const lateralPeelFlow = -this.breakDirection * center.faceEnergy * 1.25;
+    const dzNorm = clamp((worldZ - this.reefOriginZ) / 185.0, 0.0, 1.3);
+    const lateralPeelFlow = -this.breakDirection * center.faceEnergy * (1.25 + 0.35 * dzNorm);
     const waterVelocity = new THREE.Vector3(lateralPeelFlow, 0.0, shorePush);
 
     return {
@@ -220,7 +232,7 @@ export class WaveField {
       const age = posMod(t - i * this.waveSpacing, this.setPeriod);
       const zCrest = this.zSpawn + age * this.waveSpeed;
       if (zCrest < this.reefOriginZ - 8.0 || zCrest > this.zFadeOut - 16.0) continue;
-      const bxPeel = (this.reefOriginX - 5.0) - (zCrest - this.reefOriginZ) / this.reefSlope;
+      const bxPeel = this._horseshoePeelBx(zCrest);
       const wx = bxPeel * this.breakDirection;
       const wy = this.sampleHeight(wx, zCrest, t);
       pts.push(new THREE.Vector3(wx, wy, zCrest));
